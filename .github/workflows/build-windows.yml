@@ -1,0 +1,67 @@
+
+name: Build Garden Açaí for Windows
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check project files
+        shell: pwsh
+        run: |
+          Write-Host "Arquivos na raiz:"
+          Get-ChildItem -Force
+
+          if (!(Test-Path "desktop/package.json")) {
+            throw "Não encontrei desktop/package.json"
+          }
+
+          if (!(Test-Path "GardenAcai-PHP/index.php")) {
+            throw "Não encontrei GardenAcai-PHP/index.php"
+          }
+
+      - name: Download PHP
+        shell: pwsh
+        run: |
+          $url = "https://downloads.php.net/~windows/releases/archives/php-8.4.24-nts-Win32-vs17-x64.zip"
+          Invoke-WebRequest -Uri $url -OutFile php.zip
+          Expand-Archive php.zip -DestinationPath desktop/php -Force
+
+          Copy-Item desktop/php/php.ini-development desktop/php/php.ini
+
+          Add-Content desktop/php/php.ini "`nextension_dir=ext"
+          Add-Content desktop/php/php.ini "`nextension=pdo_sqlite"
+          Add-Content desktop/php/php.ini "`nextension=sqlite3"
+          Add-Content desktop/php/php.ini "`ndate.timezone=America/Sao_Paulo"
+
+      - name: Install dependencies
+        working-directory: desktop
+        run: npm install
+
+      - name: Build installer
+        working-directory: desktop
+        run: npm run dist
+
+      - name: Upload installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: GardenAcai-Windows-Installer
+          path: desktop/dist/*.exe
+          if-no-files-found: error
+          retention-days: 30
