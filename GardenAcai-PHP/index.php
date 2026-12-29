@@ -3,55 +3,7 @@ declare(strict_types=1);
 session_start();
 date_default_timezone_set('America/Sao_Paulo');
 
-// Bloqueio simples por senha antes de liberar qualquer tela do sistema.
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'garden_login') {
-    $typedPassword = (string)($_POST['password'] ?? '');
-    if (hash_equals('1', $typedPassword)) {
-        session_regenerate_id(true);
-        $_SESSION['garden_authenticated'] = true;
-        $redirectPage = (string)($_GET['p'] ?? '');
-        header('Location: ' . ($redirectPage !== '' ? '?p=' . rawurlencode($redirectPage) : './'));
-        exit;
-    }
-    $_SESSION['garden_login_error'] = 'Senha incorreta. Tente novamente.';
-    $redirectPage = (string)($_GET['p'] ?? '');
-    header('Location: ' . ($redirectPage !== '' ? '?p=' . rawurlencode($redirectPage) : './'));
-    exit;
-}
-
-if (empty($_SESSION['garden_authenticated'])) {
-    $loginError = (string)($_SESSION['garden_login_error'] ?? '');
-    unset($_SESSION['garden_login_error']);
-    $kitchenLogin = (($_GET['p'] ?? '') === 'painel_cozinha');
-    ?><!doctype html>
-    <html lang="pt-BR">
-    <head>
-      <meta charset="utf-8">
-      <meta name="viewport" content="width=device-width, initial-scale=1">
-      <title>Entrar — Garden Açaí</title>
-      <?php if ($kitchenLogin): ?><meta http-equiv="refresh" content="2"><?php endif; ?>
-      <style>
-        *{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:linear-gradient(135deg,#211033,#43205f);font-family:Arial,sans-serif;color:#fff;padding:24px}
-        .login{width:min(390px,100%);background:#fff;color:#2b1740;border-radius:20px;padding:32px;box-shadow:0 18px 60px #0005;text-align:center}
-        .login img{width:112px;height:112px;object-fit:contain;margin-bottom:8px}.login h1{margin:4px 0 6px;font-size:26px}.login p{margin:0 0 22px;color:#6b6074}
-        .login input{width:100%;height:52px;border:1px solid #cfc6d8;border-radius:10px;padding:0 15px;font-size:22px;text-align:center;outline:none}
-        .login input:focus{border-color:#5c2a83;box-shadow:0 0 0 3px #5c2a8322}
-        .login button{width:100%;height:50px;margin-top:14px;border:0;border-radius:10px;background:#5b2b80;color:#fff;font-size:17px;font-weight:700;cursor:pointer}
-        .error{color:#b42318;font-weight:700;margin:12px 0 0}
-      </style>
-    </head>
-    <body><main class="login">
-      <img src="assets/logo.webp" alt="Garden Açaí">
-      <h1>Garden Açaí</h1><p>Digite a senha para acessar o sistema</p>
-      <form method="post">
-        <input type="hidden" name="action" value="garden_login">
-        <input type="password" name="password" placeholder="Senha" inputmode="numeric" autocomplete="current-password" autofocus required>
-        <button type="submit">Entrar</button>
-      </form>
-      <?php if ($loginError !== ''): ?><div class="error"><?= htmlspecialchars($loginError, ENT_QUOTES, 'UTF-8') ?></div><?php endif; ?>
-    </main></body></html><?php
-    exit;
-}
+// Acesso direto: este computador é dedicado ao caixa e não exige senha.
 $gardenDataDir = getenv('GARDEN_DATA_DIR') ?: (__DIR__ . '/data');
 if (!is_dir($gardenDataDir)) mkdir($gardenDataDir, 0775, true);
 define('DB_FILE', rtrim($gardenDataDir, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . 'garden.sqlite');
