@@ -6,9 +6,13 @@ const path = require('path');
 const fs = require('fs');
 const http = require('http');
 
-// Correção para possível tela branca por aceleração gráfica.
+// Correções de renderização para Windows
 app.disableHardwareAcceleration();
 app.commandLine.appendSwitch('disable-gpu');
+app.commandLine.appendSwitch('disable-gpu-compositing');
+app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
+app.commandLine.appendSwitch('disable-renderer-backgrounding');
+app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
 
 let phpProcess;
 let mainWindow;
@@ -46,6 +50,7 @@ function requestPage(url) {
     req.setTimeout(2500, () => {
       req.destroy(new Error('Tempo esgotado ao consultar o servidor PHP.'));
     });
+
     req.on('error', reject);
   });
 }
@@ -56,9 +61,15 @@ async function waitForServer(url, tries = 80) {
   for (let i = 0; i < tries; i++) {
     try {
       const result = await requestPage(url);
-      if (result.status >= 200 && result.status < 400 && result.body.trim()) {
+
+      if (
+        result.status >= 200 &&
+        result.status < 400 &&
+        result.body.trim()
+      ) {
         return result;
       }
+
       throw new Error(`Servidor respondeu HTTP ${result.status}.`);
     } catch (error) {
       lastError = error;
@@ -74,7 +85,10 @@ async function waitForServer(url, tries = 80) {
 function showStartupError(error) {
   if (!mainWindow || mainWindow.isDestroyed()) return;
 
-  const details = String(error && error.stack ? error.stack : error);
+  const details = String(
+    error && error.stack ? error.stack : error
+  );
+
   const safe = details.replace(/[&<>"']/g, char => ({
     '&': '&amp;',
     '<': '&lt;',
@@ -96,13 +110,19 @@ function showStartupError(error) {
   </body>
   </html>`;
 
-  mainWindow.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html));
+  mainWindow.loadURL(
+    'data:text/html;charset=utf-8,' + encodeURIComponent(html)
+  );
 }
 
 function createKitchenWindow() {
   const displays = screen.getAllDisplays();
   const primary = screen.getPrimaryDisplay();
-  const secondary = displays.find(display => display.id !== primary.id);
+
+  const secondary = displays.find(
+    display => display.id !== primary.id
+  );
+
   if (!secondary) return;
 
   kitchenWindow = new BrowserWindow({
@@ -128,6 +148,7 @@ function createKitchenWindow() {
       if (kitchenWindow && !kitchenWindow.isDestroyed()) {
         kitchenWindow.showInactive();
       }
+
       if (mainWindow && !mainWindow.isDestroyed()) {
         mainWindow.focus();
       }
@@ -149,7 +170,11 @@ async function createWindow() {
   const phpExe = path.join(root, 'php', 'php.exe');
   const appDir = path.join(root, 'app');
   const indexFile = path.join(appDir, 'index.php');
-  const dataDir = path.join(app.getPath('userData'), 'data');
+
+  const dataDir = path.join(
+    app.getPath('userData'),
+    'data'
+  );
 
   mainWindow = new BrowserWindow({
     width: 1440,
@@ -164,26 +189,34 @@ async function createWindow() {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: false,
-      preload: path.join(__dirname, 'preload.js')
+      preload: path.join(__dirname, 'preload.js'
+      )
     }
   });
 
-  mainWindow.webContents.on('did-fail-load', (_event, code, description, url) => {
-    showStartupError(
-      `Falha ao carregar a página.\nCódigo: ${code}\nDescrição: ${description}\nURL: ${url}\n\nSaída do PHP:\n${phpOutput || '(nenhuma mensagem recebida)'}`
-    );
-  });
+  mainWindow.webContents.on(
+    'did-fail-load',
+    (_event, code, description, url) => {
+      showStartupError(
+        `Falha ao carregar a página.\nCódigo: ${code}\nDescrição: ${description}\nURL: ${url}\n\nSaída do PHP:\n${phpOutput || '(nenhuma mensagem recebida)'}`
+      );
+    }
+  );
 
-  mainWindow.webContents.on('render-process-gone', (_event, details) => {
-    showStartupError(
-      `O processo que desenha a janela foi encerrado.\nMotivo: ${details.reason}\nCódigo de saída: ${details.exitCode}`
-    );
-  });
+  mainWindow.webContents.on(
+    'render-process-gone',
+    (_event, details) => {
+      showStartupError(
+        `O processo que desenha a janela foi encerrado.\nMotivo: ${details.reason}\nCódigo de saída: ${details.exitCode}`
+      );
+    }
+  );
 
   try {
     if (!fs.existsSync(phpExe)) {
       throw new Error(`PHP não encontrado:\n${phpExe}`);
     }
+
     if (!fs.existsSync(indexFile)) {
       throw new Error(`index.php não encontrado:\n${indexFile}`);
     }
@@ -191,6 +224,7 @@ async function createWindow() {
     fs.mkdirSync(dataDir, { recursive: true });
 
     const port = await freePort();
+
     phpProcess = spawn(
       phpExe,
       ['-S', `127.0.0.1:${port}`, '-t', appDir],
@@ -204,56 +238,114 @@ async function createWindow() {
       }
     );
 
-    phpProcess.stdout.on('data', data => addLog(data.toString()));
-    phpProcess.stderr.on('data', data => addLog(data.toString()));
+    phpProcess.stdout.on('data', data => {
+      addLog(data.toString());
+    });
+
+    phpProcess.stderr.on('data', data => {
+      addLog(data.toString());
+    });
+
     phpProcess.on('error', error => {
       addLog(`\nERRO AO EXECUTAR PHP: ${error.message}\n`);
     });
+
     phpProcess.on('exit', (code, signal) => {
       addLog(`\nPHP ENCERRADO. Código: ${code}; sinal: ${signal}\n`);
     });
 
     serverUrl = `http://127.0.0.1:${port}/`;
+
     await waitForServer(serverUrl);
 
     ipcMain.removeHandler('garden:print');
+
     ipcMain.handle('garden:print', event => {
       return new Promise((resolve, reject) => {
         const win = BrowserWindow.fromWebContents(event.sender);
+
         if (!win || win.isDestroyed()) {
-          return reject(new Error('Janela de impressão indisponível.'));
+          return reject(
+            new Error('Janela de impressão indisponível.')
+          );
         }
 
         win.webContents.print(
-          { silent: false, printBackground: true },
+          {
+            silent: false,
+            printBackground: true
+          },
           (success, failureReason) => {
             if (success) resolve(true);
-            else if (failureReason) reject(new Error(failureReason));
-            else resolve(false);
+            else if (failureReason) {
+              reject(new Error(failureReason));
+            } else {
+              resolve(false);
+            }
           }
         );
       });
     });
 
-    mainWindow.webContents.setVisualZoomLevelLimits(0, 0).catch(() => {});
+    mainWindow.webContents
+      .setVisualZoomLevelLimits(0, 0)
+      .catch(() => {});
+
     mainWindow.webContents.setZoomFactor(1);
-    mainWindow.webContents.on('before-input-event', (event, input) => {
-      if (
-        input.control &&
-        ['+', '=', '-', '0'].includes(input.key)
-      ) {
-        event.preventDefault();
+
+    mainWindow.webContents.on(
+      'before-input-event',
+      (event, input) => {
+        if (
+          input.control &&
+          ['+', '=', '-', '0'].includes(input.key)
+        ) {
+          event.preventDefault();
+        }
+
+        if (
+          input.control &&
+          input.type === 'mouseWheel'
+        ) {
+          event.preventDefault();
+        }
       }
-      if (input.control && input.type === 'mouseWheel') {
-        event.preventDefault();
-      }
-    });
+    );
+
+    mainWindow.webContents.setBackgroundThrottling(false);
 
     await mainWindow.loadURL(serverUrl);
+
+    // Força a janela principal a redesenhar.
+    const repaintMainWindow = () => {
+      if (!mainWindow || mainWindow.isDestroyed()) return;
+
+      mainWindow.webContents.setZoomFactor(1);
+
+      if (
+        typeof mainWindow.webContents.invalidate === 'function'
+      ) {
+        mainWindow.webContents.invalidate();
+      }
+    };
+
+    mainWindow.on('focus', () => {
+      setTimeout(repaintMainWindow, 100);
+      setTimeout(repaintMainWindow, 500);
+    });
+
+    mainWindow.webContents.on('did-finish-load', () => {
+      setTimeout(repaintMainWindow, 100);
+      setTimeout(repaintMainWindow, 500);
+      setTimeout(repaintMainWindow, 1200);
+    });
+
     mainWindow.webContents.setZoomFactor(1);
+    mainWindow.show();
     mainWindow.focus();
 
     createKitchenWindow();
+
   } catch (error) {
     showStartupError(error);
   }
@@ -266,20 +358,29 @@ async function createWindow() {
 app.whenReady()
   .then(createWindow)
   .catch(error => {
-    dialog.showErrorBox('Garden Açaí', error.message);
+    dialog.showErrorBox(
+      'Garden Açaí',
+      error.message
+    );
   });
 
 app.on('activate', () => {
   if (BrowserWindow.getAllWindows().length === 0) {
     createWindow().catch(error => {
-      dialog.showErrorBox('Garden Açaí', error.message);
+      dialog.showErrorBox(
+        'Garden Açaí',
+        error.message
+      );
     });
   }
 });
 
 app.on('window-all-closed', () => {
   if (phpProcess) phpProcess.kill();
-  if (process.platform !== 'darwin') app.quit();
+
+  if (process.platform !== 'darwin') {
+    app.quit();
+  }
 });
 
 app.on('before-quit', () => {
