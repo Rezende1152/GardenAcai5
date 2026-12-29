@@ -1,0 +1,60 @@
+{
+  "name": "garden-acai-desktop",
+  "version": "0.1.0",
+  "description": "Garden Açaí Desktop",
+  "main": "main.js",
+  "author": "Garden Açaí",
+  "license": "UNLICENSED",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis"
+  },
+  "devDependencies": {
+    "electron": "^39.2.7",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "br.com.gardenacai.desktop",
+    "productName": "Garden Açaí",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "package.json",
+      "assets/garden-acai.ico"
+    ],
+    "extraResources": [
+      {
+        "from": "../GardenAcai-PHP",
+        "to": "app"
+      },
+      {
+        "from": "php",
+        "to": "php"
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "GardenAcai-Setup-${version}.${ext}",
+      "icon": "assets/garden-acai.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "installerIcon": "assets/garden-acai.ico",
+      "uninstallerIcon": "assets/garden-acai.ico"
+    }
+  }
+}
