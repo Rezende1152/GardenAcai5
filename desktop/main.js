@@ -6,13 +6,8 @@ const path = require('path');
 const fs = require('fs');
 const http = require('http');
 
-// Correções de renderização para Windows
-app.disableHardwareAcceleration();
-app.commandLine.appendSwitch('disable-gpu');
-app.commandLine.appendSwitch('disable-gpu-compositing');
-app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
-app.commandLine.appendSwitch('disable-renderer-backgrounding');
-app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
+// Mantém a aceleração gráfica padrão do Electron.
+// Desativá-la à força pode deixar a janela branca em alguns PCs Windows.
 
 let phpProcess;
 let mainWindow;
