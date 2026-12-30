@@ -229,10 +229,13 @@ async function createWindow() {
       phpExe,
       ['-S', `127.0.0.1:${port}`, '-t', appDir],
       {
-        cwd: appDir,
+        // O php.ini usa extension_dir=ext; iniciar na pasta do PHP garante que as DLLs sejam encontradas.
+      cwd: path.dirname(phpExe),
         windowsHide: true,
         env: {
           ...process.env,
+          PHPRC: path.dirname(phpExe),
+          PHP_INI_SCAN_DIR: '',
           GARDEN_DATA_DIR: dataDir
         }
       }
