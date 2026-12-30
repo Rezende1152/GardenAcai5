@@ -50,6 +50,40 @@ jobs:
           Add-Content desktop/php/php.ini "`nextension=sqlite3"
           Add-Content desktop/php/php.ini "`ndate.timezone=America/Sao_Paulo"
 
+      - name: Validate PHP and SQLite runtime
+        shell: pwsh
+        run: |
+          $php = (Resolve-Path "desktop/php/php.exe").Path
+          $env:PHPRC = Split-Path $php
+          $env:PHP_INI_SCAN_DIR = ""
+          Push-Location (Split-Path $php)
+          try {
+            $modules = & $php -m
+            if ($LASTEXITCODE -ne 0) { throw "PHP não iniciou corretamente." }
+            if (($modules -notcontains "pdo_sqlite") -or ($modules -notcontains "sqlite3")) {
+              throw "As extensões PDO_SQLite/SQLite3 não foram carregadas. Módulos: $($modules -join ', ')"
+            }
+            & $php -l (Join-Path $env:GITHUB_WORKSPACE "GardenAcai-PHP/index.php")
+            if ($LASTEXITCODE -ne 0) { throw "Erro de sintaxe no index.php." }
+            $docRoot = (Resolve-Path (Join-Path $env:GITHUB_WORKSPACE "GardenAcai-PHP")).Path
+            $server = Start-Process -FilePath $php -ArgumentList @("-S","127.0.0.1:8765","-t",$docRoot) -PassThru -WindowStyle Hidden
+            try {
+              $response = $null
+              for ($i=0; $i -lt 20; $i++) {
+                try { $response = Invoke-WebRequest "http://127.0.0.1:8765/" -UseBasicParsing; break }
+                catch { Start-Sleep -Milliseconds 500 }
+              }
+              if (!$response -or $response.StatusCode -ne 200 -or !$response.Content.Trim()) {
+                throw "O sistema PHP não retornou uma página válida."
+              }
+              Write-Host "Teste HTTP do Garden Açaí concluído."
+            } finally {
+              Stop-Process -Id $server.Id -Force -ErrorAction SilentlyContinue
+            }
+          } finally {
+            Pop-Location
+          }
+
       - name: Install dependencies
         working-directory: desktop
         run: npm install
